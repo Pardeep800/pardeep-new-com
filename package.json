@@ -1,0 +1,55 @@
+{
+  "name": "leed-ai-monorepo",
+  "version": "1.0.0",
+  "description": "Green AI Microservices Monorepo",
+  "private": true,
+  "workspaces": [
+    "services/*",
+    "packages/*"
+  ],
+  "scripts": {
+    "build": "turbo run build",
+    "dev": "turbo run dev --parallel",
+    "dev:docker": "docker-compose up --build",
+    "dev:local": "concurrently \"pnpm run dev:auth-service\" \"pnpm run dev:api-gateway\" \"pnpm run dev:project-service\" \"pnpm run dev:document-service\" \"pnpm run dev:notification-service\" \"pnpm run dev:audit-service\" \"pnpm run dev:config-service\"",
+    "lint": "turbo run lint",
+    "test": "turbo run test",
+    "clean": "turbo run clean",
+    "docker:build": "docker-compose build",
+    "docker:up": "docker-compose up -d",
+    "docker:down": "docker-compose down",
+    "docker:logs": "docker-compose logs -f",
+    "docker:restart": "docker-compose down && docker-compose up -d",
+    "services:install": "pnpm install --filter='./services/*'",
+    "packages:install": "pnpm install --filter='./packages/*'",
+    "dev:api-gateway": "cd services/api-gateway && pnpm run dev",
+    "dev:auth-service": "cd services/auth-service && pnpm run dev",
+    "dev:project-service": "cd services/project-service && pnpm run dev",
+    "dev:document-service": "cd services/document-service && pnpm run dev",
+    "dev:notification-service": "cd services/notification-service && pnpm run dev",
+    "dev:audit-service": "cd services/audit-service && pnpm run dev",
+    "dev:config-service": "cd services/config-service && pnpm run dev",
+    "start:services": "concurrently \"pnpm run dev:auth-service\" \"pnpm run dev:api-gateway\"",
+    "logs": "docker-compose logs -f",
+    "setup": "pnpm install && docker-compose build"
+  },
+  "devDependencies": {
+    "concurrently": "^9.2.0",
+    "nodemon": "^3.1.10",
+    "turbo": "^2.5.4"
+  },
+  "dependencies": {
+    "@azure/storage-blob": "^12.17.0",
+    "dotenv": "^16.5.0",
+    "express": "^4.21.2",
+    "ioredis": "^5.6.1",
+    "nodemailer": "^7.0.3",
+    "socket.io": "^4.8.1",
+    "winston": "^3.17.0"
+  },
+  "engines": {
+    "node": ">=18.0.0",
+    "pnpm": ">=8.0.0"
+  },
+  "packageManager": "pnpm@8.15.6"
+}

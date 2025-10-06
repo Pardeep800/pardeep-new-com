@@ -1,0 +1,379 @@
+services:
+  # Redis only (using MongoDB Atlas)
+  redis:
+    image: redis:latest
+    container_name: leed-redis
+    restart: unless-stopped
+    environment:
+      REDIS_PASSWORD: ${REDIS_PASSWORD:-redis123}
+    ports:
+      - "${REDIS_PORT:-6379}:6379"
+    volumes:
+      - redis_data:/data
+    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD}
+    networks:
+      - leed-network
+
+  # API Gateway
+  api-gateway:
+    build:
+      context: .
+      dockerfile: services/api-gateway/Dockerfile
+      args:
+        NODE_ENV: ${NODE_ENV}
+    container_name: leed-api-gateway
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${API_GATEWAY_PORT:-3000}
+      MONGODB_URI: ${MONGODB_URI}
+      REDIS_URI: ${REDIS_URI}
+      JWT_SECRET: ${JWT_SECRET}
+      AUTH_SERVICE_URL: ${AUTH_SERVICE_URL}
+      PROJECT_SERVICE_URL: ${PROJECT_SERVICE_URL}
+      DOCUMENT_SERVICE_URL: ${DOCUMENT_SERVICE_URL}
+      NOTIFICATION_SERVICE_URL: ${NOTIFICATION_SERVICE_URL}
+      OCR_SERVICE_URL: ${OCR_SERVICE_URL}
+      AUDIT_SERVICE_URL: ${AUDIT_SERVICE_URL}
+      CONFIG_SERVICE_URL: ${CONFIG_SERVICE_URL}
+      LLM_SERVICE_URL: ${LLM_SERVICE_URL}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS}
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+      LOG_LEVEL: ${LOG_LEVEL}
+      API_GATEWAY_TIMEOUT: ${API_GATEWAY_TIMEOUT}
+      API_GATEWAY_PROXY_TIMEOUT: ${API_GATEWAY_PROXY_TIMEOUT}
+    ports:
+      - "${API_GATEWAY_PORT:-3000}:${API_GATEWAY_PORT:-3000}"
+    volumes:
+      - ./services/api-gateway/src:/app/services/api-gateway/src
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/services/api-gateway/node_modules
+    depends_on:
+      - redis
+    networks:
+      - leed-network
+    command: ["pnpm", "run", "dev"]
+
+  # Auth Service
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+      args:
+        NODE_ENV: ${NODE_ENV}
+    container_name: leed-auth-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${AUTH_SERVICE_PORT:-3001}
+      MONGODB_URI: ${MONGODB_URI}
+      REDIS_URI: ${REDIS_URI}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_EXPIRES_IN: ${JWT_EXPIRES_IN}
+      REFRESH_TOKEN_EXPIRES_IN: ${REFRESH_TOKEN_EXPIRES_IN}
+      LOG_LEVEL: ${LOG_LEVEL}
+      AZURE_STORAGE_ACCOUNT_NAME: ${AZURE_STORAGE_ACCOUNT_NAME}
+      AZURE_STORAGE_ACCOUNT_KEY: ${AZURE_STORAGE_ACCOUNT_KEY}
+      AZURE_LOGOS_CONTAINER: ${AZURE_LOGOS_CONTAINER:-organization-logos}
+      AZURE_STORAGE_CONTAINER_NAME: ${AZURE_STORAGE_CONTAINER_NAME}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING}
+      SUPER_ADMIN_SECRET: ${SUPER_ADMIN_SECRET}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS}
+      RATE_LIMIT_MAX_REQUESTS: ${RATE_LIMIT_MAX_REQUESTS}
+      RATE_LIMIT_REALTIME_WINDOW_MS: ${RATE_LIMIT_REALTIME_WINDOW_MS}
+      RATE_LIMIT_REALTIME_MAX_REQUESTS: ${RATE_LIMIT_REALTIME_MAX_REQUESTS}
+      RATE_LIMIT_SUPER_ADMIN_WINDOW_MS: ${RATE_LIMIT_SUPER_ADMIN_WINDOW_MS}
+      RATE_LIMIT_SUPER_ADMIN_MAX_REQUESTS: ${RATE_LIMIT_SUPER_ADMIN_MAX_REQUESTS}
+      CORS_ORIGIN: ${CORS_ORIGIN}
+    ports:
+      - "${AUTH_SERVICE_PORT:-3001}:${AUTH_SERVICE_PORT:-3001}"
+    volumes:
+      - ./services/auth-service/src:/app/services/auth-service/src
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/services/auth-service/node_modules
+    depends_on:
+      - redis
+    networks:
+      - leed-network
+    command: ["pnpm", "run", "dev"]
+
+  # Project Service
+  project-service:
+    build:
+      context: .
+      dockerfile: services/project-service/Dockerfile
+      args:
+        NODE_ENV: ${NODE_ENV}
+    container_name: leed-project-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${PROJECT_SERVICE_PORT:-3003}
+      MONGODB_URI: ${MONGODB_URI}
+      REDIS_URI: ${REDIS_URI}
+      JWT_SECRET: ${JWT_SECRET}
+      AUTH_SERVICE_URL: ${AUTH_SERVICE_URL}
+      LOG_LEVEL: ${LOG_LEVEL}
+    ports:
+      - "${PROJECT_SERVICE_PORT:-3003}:${PROJECT_SERVICE_PORT:-3003}"
+    volumes:
+      - ./services/project-service/src:/app/services/project-service/src
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/services/project-service/node_modules
+    depends_on:
+      - redis
+      - auth-service
+    networks:
+      - leed-network
+    command: ["pnpm", "run", "dev"]
+
+  # Document Service
+  document-service:
+    build:
+      context: .
+      dockerfile: services/document-service/Dockerfile
+      args:
+        NODE_ENV: ${NODE_ENV}
+    container_name: leed-document-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${DOCUMENT_SERVICE_PORT:-3004}
+      MONGODB_URI: ${MONGODB_URI}
+      REDIS_URI: ${REDIS_URI}
+      JWT_SECRET: ${JWT_SECRET}
+      AUTH_SERVICE_URL: ${AUTH_SERVICE_URL}
+      STORAGE_PATH: /app/uploads
+      MAX_FILE_SIZE: ${MAX_FILE_SIZE}
+      ALLOWED_FILE_TYPES: ${ALLOWED_FILE_TYPES}
+      LOG_LEVEL: ${LOG_LEVEL}
+      AZURE_STORAGE_ACCOUNT_NAME: ${AZURE_STORAGE_ACCOUNT_NAME}
+      AZURE_STORAGE_ACCOUNT_KEY: ${AZURE_STORAGE_ACCOUNT_KEY}
+      AZURE_STORAGE_CONTAINER_NAME: ${AZURE_STORAGE_CONTAINER_NAME}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING}
+      EXPRESS_JSON_LIMIT: ${EXPRESS_JSON_LIMIT}
+      EXPRESS_URLENCODED_LIMIT: ${EXPRESS_URLENCODED_LIMIT}
+    ports:
+      - "${DOCUMENT_SERVICE_PORT:-3004}:${DOCUMENT_SERVICE_PORT:-3004}"
+    volumes:
+      - ./services/document-service/src:/app/services/document-service/src
+      - ./packages:/app/packages
+      - document_storage:/app/uploads
+      - /app/node_modules
+      - /app/services/document-service/node_modules
+    depends_on:
+      - redis
+      - auth-service
+    networks:
+      - leed-network
+    command: ["pnpm", "run", "dev"]
+
+  # Notification Service
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+      args:
+        NODE_ENV: ${NODE_ENV}
+    container_name: leed-notification-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${NOTIFICATION_SERVICE_PORT:-3005}
+      MONGODB_URI: ${MONGODB_URI}
+      REDIS_URI: ${REDIS_URI}
+      JWT_SECRET: ${JWT_SECRET}
+      # Brevo Configuration
+      BREVO_API_KEY: ${BREVO_API_KEY}
+      BREVO_SMTP_HOST: ${BREVO_SMTP_HOST}
+      BREVO_SMTP_PORT: ${BREVO_SMTP_PORT}
+      BREVO_SMTP_USER: ${BREVO_SMTP_USER}
+      BREVO_SMTP_PASS: ${BREVO_SMTP_PASS}
+      # Google SMTP Configuration
+      GOOGLE_SMTP_HOST: ${GOOGLE_SMTP_HOST}
+      GOOGLE_SMTP_PORT: ${GOOGLE_SMTP_PORT}
+      GOOGLE_SMTP_USER: ${GOOGLE_SMTP_USER}
+      GOOGLE_SMTP_PASS: ${GOOGLE_SMTP_PASS}
+      EMAIL_PROVIDER_PRIORITY: ${EMAIL_PROVIDER_PRIORITY:-google,mailgun}
+      # Mailgun Configuration
+      MAILGUN_SMTP_HOST: ${MAILGUN_SMTP_HOST}
+      MAILGUN_SMTP_PORT: ${MAILGUN_SMTP_PORT}
+      MAILGUN_SMTP_USER: ${MAILGUN_SMTP_USER}
+      MAILGUN_SMTP_PASS: ${MAILGUN_SMTP_PASS}
+      MAILGUN_API_KEY: ${MAILGUN_API_KEY}
+      #ACS Configuration:
+      ACS_CONNECTION_STRING: ${ACS_CONNECTION_STRING}
+      ACS_SENDER_EMAIL: ${ACS_SENDER_EMAIL}
+      # Email settings
+      FROM_EMAIL: ${FROM_EMAIL}
+      FROM_NAME: ${FROM_NAME}
+      LOG_LEVEL: ${LOG_LEVEL}
+    ports:
+      - "${NOTIFICATION_SERVICE_PORT:-3005}:${NOTIFICATION_SERVICE_PORT:-3005}"
+    volumes:
+      - ./services/notification-service/src:/app/services/notification-service/src
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/services/notification-service/node_modules
+    depends_on:
+      - redis
+    networks:
+      - leed-network
+    command: ["pnpm", "run", "dev"]
+
+  # OCR Service
+  ocr-service:
+    build:
+      context: .
+      dockerfile: services/ocr-service/Dockerfile
+      args:
+        NODE_ENV: ${NODE_ENV}
+    container_name: leed-ocr-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${OCR_SERVICE_PORT:-3006}
+      MONGODB_URI: ${MONGODB_URI}
+      REDIS_URI: ${REDIS_URI}
+      JWT_SECRET: ${JWT_SECRET}
+      OPENAI_API_KEY: ${OPENAI_API_KEY}
+      OPENAI_API_KEY_FALLBACK: ${OPENAI_API_KEY_FALLBACK}
+      OPENAI_API_KEY_BACKUP: ${OPENAI_API_KEY_BACKUP}
+      OPENAI_MODEL: ${OPENAI_MODEL:-gpt-4o}
+      OPENAI_MAX_TOKENS: ${OPENAI_MAX_TOKENS:-4000}
+      OPENAI_TEMPERATURE: ${OPENAI_TEMPERATURE:-0.1}
+      OPENAI_FALLBACK_MODE: ${OPENAI_FALLBACK_MODE:-false}
+      AZURE_OPENAI_API_KEY: ${AZURE_OPENAI_API_KEY}
+      AZURE_OPENAI_ENDPOINT: ${AZURE_OPENAI_ENDPOINT}
+      AZURE_OPENAI_API_VERSION: ${AZURE_OPENAI_API_VERSION}
+      AZURE_OPENAI_DEPLOYMENT: ${AZURE_OPENAI_DEPLOYMENT}
+      AZURE_STORAGE_ACCOUNT_NAME: ${AZURE_STORAGE_ACCOUNT_NAME}
+      AZURE_STORAGE_ACCOUNT_KEY: ${AZURE_STORAGE_ACCOUNT_KEY}
+      AZURE_STORAGE_CONTAINER_NAME: ${AZURE_STORAGE_CONTAINER_NAME}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING}
+      AZURE_STORAGE_SAS_TOKEN: ${AZURE_STORAGE_SAS_TOKEN}
+      EXPRESS_JSON_LIMIT: ${EXPRESS_JSON_LIMIT:-50mb}
+      EXPRESS_URLENCODED_LIMIT: ${EXPRESS_URLENCODED_LIMIT:-50mb}
+      MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-50}
+      MAX_CONCURRENT_JOBS: ${MAX_CONCURRENT_JOBS:-5}
+      DEFAULT_TIMEOUT_MINUTES: ${DEFAULT_TIMEOUT_MINUTES:-30}
+      MAX_RETRIES: ${MAX_RETRIES:-3}
+      ENABLE_COST_TRACKING: ${ENABLE_COST_TRACKING:-true}
+      ENABLE_IMAGE_EXTRACTION: ${ENABLE_IMAGE_EXTRACTION:-false}
+      PUPPETEER_EXECUTABLE_PATH: /usr/bin/chromium-browser
+      PUPPETEER_SKIP_CHROMIUM_DOWNLOAD: "true"
+      DOCKER_ENV: "true"
+      LOG_LEVEL: ${LOG_LEVEL}
+    ports:
+      - "${OCR_SERVICE_PORT:-3006}:${OCR_SERVICE_PORT:-3006}"
+    volumes:
+      - ./services/ocr-service/src:/app/services/ocr-service/src
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/services/ocr-service/node_modules
+    depends_on:
+      - redis
+      - auth-service
+    networks:
+      - leed-network
+    command: ["pnpm", "run", "dev"]
+
+  # Audit Service
+  audit-service:
+    build:
+      context: .
+      dockerfile: services/audit-service/Dockerfile
+      args:
+        NODE_ENV: ${NODE_ENV}
+    container_name: leed-audit-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${AUDIT_SERVICE_PORT:-3007}
+      MONGODB_URI: ${MONGODB_URI}
+      REDIS_URI: ${REDIS_URI}
+      JWT_SECRET: ${JWT_SECRET}
+      LOG_LEVEL: ${LOG_LEVEL}
+    ports:
+      - "${AUDIT_SERVICE_PORT:-3007}:${AUDIT_SERVICE_PORT:-3007}"
+    volumes:
+      - ./services/audit-service/src:/app/services/audit-service/src
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/services/audit-service/node_modules
+    depends_on:
+      - redis
+    networks:
+      - leed-network
+    command: ["pnpm", "run", "dev"]
+
+  # Config Service
+  config-service:
+    build:
+      context: .
+      dockerfile: services/config-service/Dockerfile
+      args:
+        NODE_ENV: ${NODE_ENV}
+    container_name: leed-config-service
+    restart: unless-stopped
+    environment:
+      NODE_ENV: ${NODE_ENV}
+      PORT: ${CONFIG_SERVICE_PORT:-3008}
+      MONGODB_URI: ${MONGODB_URI}
+      REDIS_URI: ${REDIS_URI}
+      JWT_SECRET: ${JWT_SECRET}
+      LOG_LEVEL: ${LOG_LEVEL}
+      AZURE_STORAGE_ACCOUNT_NAME: ${AZURE_STORAGE_ACCOUNT_NAME:-greenai2502079712}
+      AZURE_STORAGE_ACCOUNT_KEY: ${AZURE_STORAGE_ACCOUNT_KEY}
+      AZURE_STORAGE_CONNECTION_STRING: ${AZURE_STORAGE_CONNECTION_STRING}
+      STORAGE_TYPE: ${STORAGE_TYPE:-azure}
+      CONFIG_SERVICE_CONTAINER: ${CONFIG_SERVICE_CONTAINER:-prompts}
+      MAX_FILE_SIZE: ${MAX_FILE_SIZE:-50}
+      ALLOWED_FILE_TYPES: ${ALLOWED_FILE_TYPES:-pdf,doc,docx,xlsx,jpg,jpeg,png,txt,csv,xls,xlsm}
+      STORAGE_PATH: ${STORAGE_PATH:-./uploads/temp}
+    ports:
+      - "${CONFIG_SERVICE_PORT:-3008}:${CONFIG_SERVICE_PORT:-3008}"
+    volumes:
+      - ./services/config-service/src:/app/services/config-service/src
+      - ./packages:/app/packages
+      - /app/node_modules
+      - /app/services/config-service/node_modules
+    depends_on:
+      - redis
+    networks:
+      - leed-network
+    command: ["pnpm", "run", "dev"]
+
+  # Frontend Service
+  # frontend:
+  #   build:
+  #     context: ../greenai-platform-frontend
+  #     dockerfile: Dockerfile
+  #   container_name: leed-frontend
+  #   restart: unless-stopped
+  #   environment:
+  #     NODE_ENV: ${NODE_ENV}
+  #     NEXT_PUBLIC_BACKEND_URL: http://localhost:4001
+  #   ports:
+  #     - "4000:4000"
+  #   networks:
+  #     - leed-network
+  #   command: ["npm", "start"]
+  #   healthcheck:
+  #     test: ["CMD", "curl", "-f", "http://localhost:4000/api/health"]
+  #     interval: 30s
+  #     timeout: 3s
+  #     retries: 3
+  #     start_period: 10s
+
+volumes:
+  redis_data:
+  document_storage:
+
+networks:
+  leed-network:
+    driver: bridge

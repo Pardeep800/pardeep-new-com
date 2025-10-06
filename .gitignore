@@ -1,0 +1,11 @@
+node_modules
+.turbo
+logs
+.env
+.DS_Store
+docker-compose.yml
+.pnpm-lock.yaml
+pnpm-lock.yaml
+.github
+
+.idea
